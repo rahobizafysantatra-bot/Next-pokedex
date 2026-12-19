@@ -1,69 +1,79 @@
-import Image from "next/image";
+import Link from "next/link";
 import styles from "./page.module.css";
 
-export default function Home() {
+type PokemonListItem = {
+  name: string;
+  url: string;
+};
+
+type PokemonListResponse = {
+  results: PokemonListItem[];
+};
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  // Ce que l'utilisateur a tapé dans la barre de recherche (?q=pika)
+  const { q } = await searchParams;
+  const search = (q ?? "").toLowerCase().trim();
+
+  const response = await fetch("https://pokeapi.co/api/v2/pokemon?limit=151");
+  const data: PokemonListResponse = await response.json();
+
+  const pokemons = data.results.map((pokemon) => {
+    const id = Number(pokemon.url.split("/").filter(Boolean).pop());
+    return {
+      id,
+      name: pokemon.name,
+      image: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`,
+    };
+  });
+
+  // On garde les Pokémon dont le nom contient la recherche, ou dont le numéro correspond
+  const filtered = pokemons.filter(
+    (pokemon) => pokemon.name.includes(search) || String(pokemon.id) === search
+  );
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <main>
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <Link href="/" className={styles.title}>
+            Pokédex
+          </Link>
+
+          <form action="/" className={styles.search}>
+            <input
+              type="text"
+              name="q"
+              placeholder="Search a Pokémon..."
+              defaultValue={q ?? ""}
             />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <button type="submit">Search</button>
+          </form>
         </div>
-      </main>
-    </div>
+      </header>
+
+      <section className={styles.content}>
+        {filtered.length === 0 ? (
+          <p className={styles.empty}>No Pokémon found.</p>
+        ) : (
+          <div className={styles.grid}>
+            {filtered.map((pokemon) => (
+              <div key={pokemon.id} className={styles.card}>
+                <img src={pokemon.image} alt={pokemon.name} width={120} height={120} />
+                <p className={styles.number}>#{pokemon.id}</p>
+                <h2 className={styles.name}>{pokemon.name}</h2>
+                <Link href={`/pokemon/${pokemon.id}`} className={styles.details}>
+                  View details
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
